@@ -47,8 +47,9 @@ adperf parity --inject-break        # FAILS: revenue, roas, ctr drift from sourc
 # AI explainer names the cause and the exact variance
 adperf explain roas --inject-break  # refunds_not_netted — names the root cause + fix
 
-# dbt tests stay GREEN — schema/freshness tests cannot catch a measure-logic bug
+# dbt schema tests stay GREEN — they cannot catch a measure-logic bug
 dbt test --profiles-dir .
+# (Freshness is checked separately by the Python SLA gate: adperf sla)
 ```
 
 The injected break swaps the clean `ad_performance.view.lkml` for `ad_performance.broken.view.lkml` (gross revenue in the `revenue` measure), which causes `roas` and `ctr` to drift. The `adperf explain` command calculates that the ROAS over-statement × spend equals the refund total — naming the cause deterministically.
