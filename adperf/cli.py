@@ -1,3 +1,4 @@
+from typing import Optional
 import typer
 
 app = typer.Typer(help="ad-truth-layer: prove the dashboard matches the certified model.", no_args_is_help=True)
@@ -20,9 +21,19 @@ def parity(inject_break: bool = typer.Option(False, "--inject-break")):
 
 
 @app.command()
-def sla(as_of: str = typer.Option(None, "--as-of"), alert: bool = typer.Option(False, "--alert")):
+def sla(as_of: Optional[str] = typer.Option(None, "--as-of"), alert: bool = typer.Option(False, "--alert")):
     """Check freshness against data-availability SLAs."""
-    raise NotImplementedError
+    from adperf.sla import check_sla, write_report
+    results = check_sla(as_of=as_of)
+    write_report(results, "evidence/sla_report.md")
+    breached = [r for r in results if not r.ok]
+    for r in results:
+        typer.echo(f"{'OK' if r.ok else 'BREACH':6} {r.source:18} latest={r.latest} as_of={r.as_of} age={r.age_days}d sla={r.max_age_days}d")
+    if breached:
+        if alert:
+            for r in breached:
+                typer.echo(f"ALERT: SLA breach on {r.source} — {r.age_days}d stale (SLA {r.max_age_days}d). Notify #data-oncall.")
+        raise typer.Exit(code=1)
 
 
 @app.command()

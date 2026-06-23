@@ -1,0 +1,5 @@
+sources:
+  - source: ad_events_daily
+    table: fct_ad_performance_daily
+    date_column: event_date
+    max_age_days: 2
