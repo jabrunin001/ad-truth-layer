@@ -1,0 +1,9 @@
+version: 2
+models:
+  - name: fct_metrics_certified
+    description: "Single source of truth: one row per certified metric. Ratios live ONLY here."
+    columns:
+      - name: metric_name
+        tests: [not_null, unique]
+      - name: metric_value
+        tests: [not_null]
