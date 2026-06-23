@@ -6,7 +6,17 @@ app = typer.Typer(help="ad-truth-layer: prove the dashboard matches the certifie
 @app.command()
 def parity(inject_break: bool = typer.Option(False, "--inject-break")):
     """Check dbt<->LookML metric parity."""
-    raise NotImplementedError
+    from adperf.parity import run_parity
+    results = run_parity(inject_break=inject_break)
+    drifted = [r for r in results if not r.ok]
+    for r in results:
+        status = "ok" if r.ok else "DRIFT"
+        typer.echo(f"{status:5}  {r.metric:16} lookml={r.lookml_value:.5f}  certified={r.certified_value:.5f}  variance={r.variance:+.5f}")
+    if drifted:
+        names = ", ".join(r.metric for r in drifted)
+        typer.echo(f"\nPARITY FAILED: {len(drifted)} metric(s) drifted from source of truth: {names}")
+        raise typer.Exit(code=1)
+    typer.echo(f"\nPARITY OK: {len(results)} metrics match the certified source of truth.")
 
 
 @app.command()
