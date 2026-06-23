@@ -54,7 +54,24 @@ def explain(metric: str, inject_break: bool = typer.Option(False, "--inject-brea
 @app.command()
 def certify(inject_break: bool = typer.Option(False, "--inject-break")):
     """Run parity + SLA, write evidence/, exit non-zero on any breach."""
-    raise NotImplementedError
+    from adperf.parity import run_parity
+    from adperf.sla import check_sla, write_report
+    from adperf.evidence import write_parity
+
+    parity_results = run_parity(inject_break=inject_break)
+    write_parity(parity_results)
+    sla_results = check_sla()
+    write_report(sla_results, "evidence/sla_report.md")
+
+    parity_bad = [r for r in parity_results if not r.ok]
+    sla_bad = [r for r in sla_results if not r.ok]
+    typer.echo(f"parity: {len(parity_results) - len(parity_bad)}/{len(parity_results)} metrics match source of truth")
+    typer.echo(f"sla:    {len(sla_results) - len(sla_bad)}/{len(sla_results)} sources within SLA")
+    if parity_bad:
+        typer.echo("DRIFT: " + ", ".join(r.metric for r in parity_bad))
+    if parity_bad or sla_bad:
+        raise typer.Exit(code=1)
+    typer.echo("CERTIFIED: dashboards match the source of truth and all SLAs are met.")
 
 
 if __name__ == "__main__":
