@@ -1,57 +1,481 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ad-truth-layer — dashboard vs source of truth</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ad-truth-layer — does the dashboard match the source of truth?</title>
+<meta name="description" content="Interactive demo: a dbt↔LookML parity gate catches a ROAS drift (gross revenue vs net of refunds) that every dbt schema test passes.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-  body{background:#0b0f17;color:#e6edf3;font:16px/1.5 system-ui,sans-serif;margin:0;padding:2rem;max-width:780px;margin:auto}
-  h1{font-size:1.4rem} .tile{background:#111826;border:1px solid #1f2a3a;border-radius:12px;padding:1.25rem;margin:1rem 0}
-  .roas{font-size:2.6rem;font-weight:700} .ok{color:#3fb950} .bad{color:#f85149}
-  .banner{padding:.75rem 1rem;border-radius:8px;font-weight:600}
-  .banner.green{background:#0f2417;color:#3fb950} .banner.red{background:#2c1316;color:#f85149}
-  label{display:flex;gap:.5rem;align-items:center;cursor:pointer;margin:1rem 0}
-  code{background:#0d1421;padding:.1rem .35rem;border-radius:4px}
+  :root{
+    --bg:#0a0e16; --bg-2:#0d121c; --panel:#111826; --panel-2:#0f1622;
+    --border:#1e2a3c; --border-strong:#2a3a52;
+    --ink:#e8eef6; --ink-2:#aab8c8; --ink-3:#7e8da0;
+    --green:#3fdc7f; --green-ink:#8ef0b4; --green-bg:#0e2418; --green-bd:#1c4d33;
+    --red:#fb7185; --red-ink:#fda4af; --red-bg:#2a1118; --red-bd:#5b2230;
+    --accent:#22c55e; --accent-hover:#16a34a;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    --sans:'Inter',system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+    --ease:cubic-bezier(.22,.61,.36,1);
+    --r:14px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:radial-gradient(120% 90% at 80% -10%,#10203a 0%,var(--bg) 46%);color:var(--ink);
+    font-family:var(--sans);line-height:1.55;-webkit-font-smoothing:antialiased;min-height:100dvh}
+  a{color:inherit}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 1.25rem}
+  .mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+
+  /* top bar */
+  header.top{position:sticky;top:0;z-index:20;backdrop-filter:blur(10px);
+    background:rgba(10,14,22,.82);border-bottom:1px solid var(--border)}
+  .top-in{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.85rem 0}
+  .brand{display:flex;align-items:center;gap:.6rem;min-width:0}
+  .brand .dot{width:10px;height:10px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px rgba(34,197,94,.16);flex:none}
+  .brand b{font-weight:700;letter-spacing:-.01em}
+  .brand .sub{color:var(--ink-3);font-family:var(--mono);font-size:.78rem;white-space:nowrap}
+  @media(max-width:620px){.brand .sub{display:none}}
+  .ghbtn{display:inline-flex;align-items:center;gap:.45rem;font-size:.82rem;font-weight:600;
+    padding:.45rem .8rem;border-radius:999px;border:1px solid var(--border-strong);color:var(--ink);
+    text-decoration:none;transition:border-color .2s var(--ease),background .2s var(--ease)}
+  .ghbtn:hover{border-color:var(--accent);background:rgba(34,197,94,.08)}
+
+  /* hero */
+  .hero{padding:3rem 0 1.5rem}
+  .eyebrow{font-family:var(--mono);font-size:.76rem;letter-spacing:.08em;text-transform:uppercase;color:var(--green)}
+  h1{font-size:clamp(1.6rem,4vw,2.4rem);line-height:1.12;margin:.6rem 0 .7rem;letter-spacing:-.02em;font-weight:700}
+  .lede{color:var(--ink-2);font-size:1.04rem;max-width:60ch}
+  .lede code{font-family:var(--mono);font-size:.92em;background:var(--panel);border:1px solid var(--border);
+    padding:.06em .4em;border-radius:6px;color:var(--green-ink)}
+
+  /* control */
+  .control{display:flex;flex-wrap:wrap;align-items:center;gap:1rem;margin:1.6rem 0 .4rem}
+  .switch{display:inline-flex;align-items:center;gap:.7rem;cursor:pointer;user-select:none;
+    padding:.6rem .9rem;border:1px solid var(--border-strong);border-radius:999px;background:var(--panel);
+    transition:border-color .2s var(--ease)}
+  .switch:hover{border-color:var(--red-bd)}
+  .switch input{position:absolute;opacity:0;width:1px;height:1px}
+  .track{position:relative;width:42px;height:24px;border-radius:999px;background:#26313f;transition:background .25s var(--ease);flex:none}
+  .track::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;
+    background:#cbd5e1;transition:transform .25s var(--ease),background .25s var(--ease)}
+  .switch input:checked + .track{background:var(--red)}
+  .switch input:checked + .track::after{transform:translateX(18px);background:#fff}
+  .switch input:focus-visible + .track{outline:3px solid #60a5fa;outline-offset:3px}
+  .switch .lbl{font-weight:600;font-size:.92rem}
+  .switch .lbl .hint{display:block;color:var(--ink-3);font-weight:400;font-size:.78rem}
+  .switch .lbl .hint code{font-family:var(--mono);color:var(--red-ink)}
+
+  /* verdict ribbon */
+  .verdict{display:flex;align-items:center;gap:.7rem;padding:.85rem 1.1rem;border-radius:12px;
+    font-weight:700;font-size:1rem;border:1px solid var(--green-bd);background:var(--green-bg);color:var(--green-ink);
+    transition:background .3s var(--ease),border-color .3s var(--ease),color .3s var(--ease)}
+  body.drift .verdict{border-color:var(--red-bd);background:var(--red-bg);color:var(--red-ink)}
+  .verdict .ico{flex:none}
+  .verdict .meta{margin-left:auto;font-family:var(--mono);font-weight:500;font-size:.82rem;opacity:.85}
+  @media(max-width:560px){.verdict .meta{display:none}}
+
+  /* section scaffolding */
+  section.block{margin:2.4rem 0}
+  .h-row{display:flex;flex-wrap:wrap;align-items:baseline;gap:.6rem;margin-bottom:.9rem}
+  .h-row h2{font-size:1.05rem;font-weight:700;margin:0;letter-spacing:-.01em}
+  .h-row .note{color:var(--ink-3);font-size:.82rem}
+
+  /* compare cards */
+  .compare{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+  @media(max-width:760px){.compare{grid-template-columns:1fr}}
+  .src{border:1px solid var(--border);border-radius:var(--r);background:var(--panel);overflow:hidden}
+  .src-head{display:flex;align-items:center;justify-content:space-between;gap:.6rem;
+    padding:.85rem 1.1rem;border-bottom:1px solid var(--border);background:var(--panel-2)}
+  .src-head .who{display:flex;align-items:center;gap:.55rem;font-weight:600;font-size:.9rem}
+  .src-head .who svg{flex:none;color:var(--ink-2)}
+  .pill{font-family:var(--mono);font-size:.7rem;font-weight:600;padding:.18rem .5rem;border-radius:999px;
+    border:1px solid var(--border-strong);color:var(--ink-2)}
+  .matchflag{font-size:.74rem;font-weight:700;font-family:var(--mono);padding:.2rem .55rem;border-radius:999px;
+    border:1px solid var(--green-bd);background:var(--green-bg);color:var(--green-ink);transition:all .3s var(--ease)}
+  .src.bi .matchflag.bad{display:none}
+  body.drift .src.bi .matchflag.ok{display:none}
+  body.drift .src.bi .matchflag.bad{display:inline-block;border-color:var(--red-bd);background:var(--red-bg);color:var(--red-ink)}
+  .src-body{padding:1.1rem}
+  .big{font-family:var(--mono);font-size:2.5rem;font-weight:700;line-height:1;letter-spacing:-.02em;color:var(--green-ink);
+    transition:color .3s var(--ease)}
+  body.drift .src.bi .big{color:var(--red)}
+  .big-lbl{color:var(--ink-3);font-size:.78rem;margin-bottom:.45rem;text-transform:uppercase;letter-spacing:.06em}
+  .mini{display:flex;gap:1.4rem;margin-top:1.1rem;padding-top:1rem;border-top:1px solid var(--border)}
+  .mini div .v{font-family:var(--mono);font-weight:600;font-size:1.02rem;transition:color .3s var(--ease)}
+  .mini div .k{color:var(--ink-3);font-size:.72rem;text-transform:uppercase;letter-spacing:.05em}
+  body.drift .src.bi .mini .v.drifts{color:var(--red)}
+  .src.truth .big,.src.truth .mini .v{color:var(--green-ink)}
+  .formula{margin-top:1rem;font-family:var(--mono);font-size:.8rem;color:var(--ink-2)}
+  .formula .rm{color:var(--red);text-decoration:line-through;opacity:.85}
+
+  /* parity table */
+  .tablewrap{border:1px solid var(--border);border-radius:var(--r);overflow:hidden;background:var(--panel)}
+  .scroll{overflow-x:auto}
+  table{width:100%;border-collapse:collapse;font-size:.88rem;min-width:520px}
+  thead th{text-align:right;font-family:var(--mono);font-size:.72rem;font-weight:600;letter-spacing:.04em;
+    text-transform:uppercase;color:var(--ink-3);padding:.7rem 1rem;background:var(--panel-2);border-bottom:1px solid var(--border)}
+  thead th:first-child,tbody td:first-child{text-align:left}
+  tbody td{padding:.62rem 1rem;border-bottom:1px solid var(--border);font-family:var(--mono);
+    text-align:right;font-variant-numeric:tabular-nums;color:var(--ink)}
+  tbody tr:last-child td{border-bottom:0}
+  tbody td.metric{color:var(--ink-2);font-weight:600}
+  tbody td.cert{color:var(--green-ink)}
+  .st{display:inline-flex;align-items:center;gap:.35rem;font-weight:700;font-size:.78rem;
+    padding:.16rem .5rem;border-radius:999px;border:1px solid var(--green-bd);background:var(--green-bg);color:var(--green-ink)}
+  .st.bad{border-color:var(--red-bd);background:var(--red-bg);color:var(--red-ink)}
+  tr.row.is-drift td.lookml{color:var(--red)}
+  tr.row.is-drift td.var{color:var(--red);font-weight:700}
+  td.var.zero{color:var(--ink-3)}
+
+  /* explain */
+  .explain{border:1px solid var(--border);border-radius:var(--r);background:var(--panel);overflow:hidden;
+    transition:border-color .3s var(--ease)}
+  body.drift .explain{border-color:var(--red-bd)}
+  .explain .ehead{display:flex;align-items:center;gap:.6rem;padding:.85rem 1.1rem;border-bottom:1px solid var(--border);
+    font-family:var(--mono);font-size:.82rem;color:var(--ink-2);background:var(--panel-2)}
+  .explain .ehead .cmd{color:var(--green-ink)}
+  .explain .ehead .flag{margin-left:auto;color:var(--red-ink);font-size:.76rem}
+  .explain .ebody{padding:1.1rem}
+  .verdict-line{display:none}
+  body.drift .verdict-line{display:block}
+  .ok-line{display:block;color:var(--ink-2);margin:0}
+  body.drift .ok-line{display:none}
+  .cause{font-weight:700;color:var(--red-ink);font-family:var(--mono);font-size:.95rem;margin-bottom:.5rem}
+  .cause .tag{background:var(--red-bg);border:1px solid var(--red-bd);padding:.12em .45em;border-radius:6px}
+  .math{display:inline-flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin:.5rem 0 .2rem;font-family:var(--mono);font-size:.86rem}
+  .chip{padding:.25rem .55rem;border-radius:8px;background:var(--panel-2);border:1px solid var(--border-strong);color:var(--ink)}
+  .chip.hl{border-color:var(--red-bd);color:var(--red-ink);background:var(--red-bg)}
+  .ebody code{font-family:var(--mono)}
+  .fix{margin-top:.7rem;color:var(--ink-2);font-size:.86rem}
+  .fix code{color:var(--green-ink)}
+  /* gap bar */
+  .gap{margin-top:1.1rem}
+  .gapbar{position:relative;height:30px;border-radius:8px;background:var(--panel-2);border:1px solid var(--border);overflow:hidden;display:flex}
+  .gapbar .net{height:100%;background:linear-gradient(90deg,#155e3a,#1f7a4d);width:91.1%}
+  .gapbar .extra{height:100%;background:repeating-linear-gradient(45deg,#5b2230,#5b2230 6px,#43161f 6px,#43161f 12px);width:8.9%}
+  .gaplabels{display:flex;justify-content:space-between;font-family:var(--mono);font-size:.74rem;color:var(--ink-3);margin-top:.4rem;gap:1rem}
+  .gaplabels .x{color:var(--red-ink);text-align:right}
+
+  /* lookml diff */
+  .difftabs{display:flex;gap:.4rem;margin-bottom:.8rem}
+  .difftabs span{font-family:var(--mono);font-size:.76rem;font-weight:600;padding:.3rem .7rem;border-radius:999px;
+    border:1px solid var(--border-strong);color:var(--ink-3)}
+  .difftabs .clean{color:var(--green-ink);border-color:var(--green-bd);background:var(--green-bg)}
+  .difftabs .broken{color:var(--ink-3)}
+  body.drift .difftabs .clean{color:var(--ink-3);border-color:var(--border-strong);background:transparent}
+  body.drift .difftabs .broken{color:var(--red-ink);border-color:var(--red-bd);background:var(--red-bg)}
+  .code{border:1px solid var(--border);border-radius:var(--r);background:#0c1018;overflow:hidden}
+  .code .fname{font-family:var(--mono);font-size:.76rem;color:var(--ink-3);padding:.6rem 1rem;border-bottom:1px solid var(--border);
+    background:var(--panel-2);display:flex;align-items:center;gap:.5rem}
+  .code pre{margin:0;padding:1rem 1.1rem;overflow-x:auto;font-family:var(--mono);font-size:.82rem;line-height:1.7}
+  .code .k{color:#7dd3fc}.code .s{color:var(--green-ink)}.code .c{color:var(--ink-3)}
+  .code .add{background:rgba(34,197,94,.12);display:inline-block;width:100%}
+  .code .del{background:rgba(251,113,133,.14);display:inline-block;width:100%}
+  .code .clean-view{display:block}.code .broken-view{display:none}
+  body.drift .code .clean-view{display:none}body.drift .code .broken-view{display:block}
+
+  /* tests strip */
+  .strip{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem}
+  @media(max-width:680px){.strip{grid-template-columns:1fr}}
+  .stat{border:1px solid var(--border);border-radius:var(--r);background:var(--panel);padding:1.1rem}
+  .stat .n{font-family:var(--mono);font-size:1.5rem;font-weight:700;color:var(--green-ink);transition:color .3s var(--ease)}
+  .stat.warn .n{color:var(--ink)}
+  .stat .d{color:var(--ink-3);font-size:.82rem;margin-top:.2rem}
+  .stat .tag2{font-family:var(--mono);font-size:.72rem;color:var(--green);margin-top:.5rem;display:inline-block;transition:color .3s var(--ease)}
+
+  /* footer */
+  footer{margin-top:3rem;border-top:1px solid var(--border);padding:1.8rem 0 3rem}
+  .foot{display:flex;flex-wrap:wrap;gap:1rem;align-items:center;justify-content:space-between}
+  .foot .links{display:flex;flex-wrap:wrap;gap:.6rem}
+  .foot a.fl{display:inline-flex;align-items:center;gap:.4rem;font-size:.84rem;font-weight:600;text-decoration:none;
+    padding:.45rem .8rem;border-radius:999px;border:1px solid var(--border-strong);transition:border-color .2s var(--ease),background .2s var(--ease)}
+  .foot a.fl:hover{border-color:var(--accent);background:rgba(34,197,94,.08)}
+  .foot a.fl.primary{background:var(--accent);border-color:var(--accent);color:#06210f}
+  .foot a.fl.primary:hover{background:var(--accent-hover);border-color:var(--accent-hover);color:#fff}
+  .seed{font-family:var(--mono);font-size:.76rem;color:var(--ink-3)}
+  .qstart{margin-top:1.4rem;font-family:var(--mono);font-size:.78rem;color:var(--ink-2);
+    background:#0c1018;border:1px solid var(--border);border-radius:10px;padding:.9rem 1rem;overflow-x:auto;white-space:pre}
+  .qstart .p{color:var(--green)}.qstart .c{color:var(--ink-3)}
+
+  @media(prefers-reduced-motion:reduce){
+    *{transition:none!important;scroll-behavior:auto}
+  }
 </style>
 </head>
 <body>
-  <h1>Does the dashboard match the source of truth?</h1>
-  <p>The certified model nets refunds from revenue. Flip the toggle to inject the
-     classic Looker drift — a <code>revenue</code> measure that forgets refunds.</p>
+  <header class="top">
+    <div class="wrap top-in">
+      <div class="brand">
+        <span class="dot" aria-hidden="true"></span>
+        <b>ad-truth-layer</b>
+        <span class="sub">dbt · DuckDB · LookML</span>
+      </div>
+      <a class="ghbtn" href="https://github.com/jabrunin001/ad-truth-layer" target="_blank" rel="noopener">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5A11.5 11.5 0 0 0 .5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.53-1.34-1.3-1.7-1.3-1.7-1.06-.72.08-.71.08-.71 1.17.08 1.79 1.2 1.79 1.2 1.04 1.79 2.73 1.27 3.4.97.1-.76.41-1.27.74-1.56-2.55-.29-5.24-1.28-5.24-5.7 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11 11 0 0 1 5.79 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.24 2.76.12 3.05.74.81 1.18 1.84 1.18 3.1 0 4.43-2.69 5.41-5.25 5.69.42.36.8 1.08.8 2.18v3.23c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12 11.5 11.5 0 0 0 12 .5Z"/></svg>
+        GitHub
+      </a>
+    </div>
+  </header>
 
-  <label><input type="checkbox" id="drift"> Inject LookML drift (gross ROAS)</label>
+  <main class="wrap">
+    <section class="hero">
+      <p class="eyebrow">Live interactive demo</p>
+      <h1>Does the dashboard match the source&nbsp;of&nbsp;truth?</h1>
+      <p class="lede">The certified dbt model <code>fct_metrics_certified</code> is the source of truth, and the
+        Looker dashboard must agree with it. Flip the toggle to inject the classic BI drift — a LookML
+        <code>revenue</code> measure that reports <em>gross</em> revenue and forgets refunds — and watch only the
+        parity gate go red.</p>
 
-  <div class="tile">
-    <div>Campaign ROAS (Looker tile)</div>
-    <div class="roas" id="roas">3.469</div>
-    <div id="def">revenue = gross_revenue − refunds (net) ✓</div>
-  </div>
+      <div class="control">
+        <label class="switch">
+          <input type="checkbox" id="drift" aria-describedby="verdict">
+          <span class="track" aria-hidden="true"></span>
+          <span class="lbl">Inject LookML drift
+            <span class="hint">revenue measure drops <code>− ${refunds}</code></span>
+          </span>
+        </label>
+      </div>
 
-  <div class="banner green" id="parity">PARITY OK — dashboard matches fct_metrics_certified (3.469)</div>
-  <div class="banner green" style="margin-top:.5rem">schema tests: all green</div>
+      <div class="verdict" id="verdict" role="status" aria-live="polite">
+        <span class="ico" aria-hidden="true"></span>
+        <span id="verdict-text">CERTIFIED — 8 / 8 metrics match the source of truth</span>
+        <span class="meta" id="verdict-meta">adperf certify → exit 0</span>
+      </div>
+    </section>
 
-  <p id="explain" style="color:#8b949e"></p>
+    <!-- COMPARE -->
+    <section class="block">
+      <div class="h-row"><h2>BI layer vs. source of truth</h2><span class="note">the same metric, two definitions</span></div>
+      <div class="compare">
+        <div class="src bi">
+          <div class="src-head">
+            <span class="who">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+              Looker · <span class="mono" style="color:var(--ink-3)">ad_performance</span>
+            </span>
+            <span class="matchflag ok">✓ matches</span>
+            <span class="matchflag bad">✗ drift</span>
+          </div>
+          <div class="src-body">
+            <div class="big-lbl">Campaign ROAS</div>
+            <div class="big mono" id="bi-roas">3.469</div>
+            <div class="mini">
+              <div><div class="v drifts mono" id="bi-rev">$18,040</div><div class="k">Net revenue</div></div>
+              <div><div class="v drifts mono" id="bi-ctr">3.12%</div><div class="k">CTR</div></div>
+              <div><div class="v mono">$5,200</div><div class="k">Spend</div></div>
+            </div>
+            <div class="formula" id="bi-formula">revenue = gross_revenue − refunds <span style="color:var(--green-ink)">(net) ✓</span></div>
+          </div>
+        </div>
+
+        <div class="src truth">
+          <div class="src-head">
+            <span class="who">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2 4 5v6c0 5 3.5 8 8 11 4.5-3 8-6 8-11V5z"/><path d="M9 12l2 2 4-4"/></svg>
+              Source of truth · <span class="mono" style="color:var(--ink-3)">fct_metrics_certified</span>
+            </span>
+            <span class="pill">dbt</span>
+          </div>
+          <div class="src-body">
+            <div class="big-lbl">Campaign ROAS</div>
+            <div class="big mono">3.469</div>
+            <div class="mini">
+              <div><div class="v mono">$18,040</div><div class="k">Net revenue</div></div>
+              <div><div class="v mono">3.12%</div><div class="k">CTR</div></div>
+              <div><div class="v mono">$5,200</div><div class="k">Spend</div></div>
+            </div>
+            <div class="formula">revenue = gross_revenue − refunds <span style="color:var(--green-ink)">(net) ✓</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PARITY TABLE -->
+    <section class="block">
+      <div class="h-row"><h2>The parity gate</h2><span class="note mono">adperf parity — re-derives every LookML measure in SQL, compares to certified</span></div>
+      <div class="tablewrap"><div class="scroll">
+        <table>
+          <thead><tr><th scope="col">metric</th><th scope="col">looker (lookml)</th><th scope="col">certified</th><th scope="col">variance</th><th scope="col" style="text-align:right">status</th></tr></thead>
+          <tbody id="ptbody"></tbody>
+        </table>
+      </div></div>
+    </section>
+
+    <!-- EXPLAIN -->
+    <section class="block">
+      <div class="h-row"><h2>Root cause</h2><span class="note mono">adperf explain roas — deterministic, no LLM</span></div>
+      <div class="explain">
+        <div class="ehead"><span class="cmd">$ adperf explain roas</span><span class="flag" id="explain-flag"></span></div>
+        <div class="ebody">
+          <p class="ok-line">No drift — every Looker measure matches its certified value. Nothing to explain.</p>
+          <div class="verdict-line">
+            <div class="cause">roas: <span class="tag">refunds_not_netted</span></div>
+            <p style="color:var(--ink-2);margin:.2rem 0 .6rem">The LookML <code style="color:var(--green-ink)">revenue</code> measure omits refunds, so ROAS is overstated. The size of the error is exactly the refunds the dashboard failed to subtract:</p>
+            <div class="math">
+              <span class="chip">variance 0.33846</span><span>×</span>
+              <span class="chip">spend $5,200</span><span>=</span>
+              <span class="chip hl">$1,760</span><span>=</span>
+              <span class="chip hl">refund total</span>
+            </div>
+            <div class="gap">
+              <div class="gapbar" aria-hidden="true"><span class="net"></span><span class="extra"></span></div>
+              <div class="gaplabels"><span>net revenue $18,040 — certified</span><span class="x">+$1,760 refunds never subtracted</span></div>
+            </div>
+            <p class="fix">Fix: subtract <code>${refunds}</code> in the LookML <code>revenue</code> measure so it matches the model.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- LOOKML DIFF -->
+    <section class="block">
+      <div class="h-row"><h2>The drift, in real LookML</h2><span class="note mono">lookml/ad_performance.view.lkml</span></div>
+      <div class="difftabs">
+        <span class="clean">clean (net)</span>
+        <span class="broken">drifted (gross)</span>
+      </div>
+      <div class="code">
+        <div class="fname">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
+          measure: revenue
+        </div>
+        <pre class="clean-view"><span class="k">measure</span>: revenue {
+  <span class="k">type</span>: number
+  <span class="add"><span class="k">sql</span>: ${gross_revenue} <span class="s">- ${refunds}</span> ;;  <span class="c">-- net of refunds &#10003;</span></span>
+}</pre>
+        <pre class="broken-view"><span class="k">measure</span>: revenue {
+  <span class="k">type</span>: number
+  <span class="del"><span class="k">sql</span>: ${gross_revenue} ;;             <span class="c">-- refunds dropped &#10007;</span></span>
+}</pre>
+      </div>
+    </section>
+
+    <!-- TESTS STRIP -->
+    <section class="block">
+      <div class="h-row"><h2>Why schema tests miss it</h2><span class="note">both states are identical to dbt — only parity tells them apart</span></div>
+      <div class="strip">
+        <div class="stat">
+          <div class="n">21 / 21</div>
+          <div class="d">dbt schema tests pass</div>
+          <span class="tag2">green in both states</span>
+        </div>
+        <div class="stat warn">
+          <div class="n" id="parity-n">8 / 8</div>
+          <div class="d">parity checks pass</div>
+          <span class="tag2" id="parity-tag">green — dashboard matches model</span>
+        </div>
+        <div class="stat">
+          <div class="n">CI</div>
+          <div class="d">proves the control on every push</div>
+          <span class="tag2">parity-proof job asserts the drift fails</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <div class="foot">
+        <div class="links">
+          <a class="fl primary" href="https://github.com/jabrunin001/ad-truth-layer" target="_blank" rel="noopener">View on GitHub</a>
+          <a class="fl" href="https://github.com/jabrunin001/ad-truth-layer/blob/main/docs/business-value.md" target="_blank" rel="noopener">Business value</a>
+          <a class="fl" href="https://github.com/jabrunin001/ad-truth-layer/blob/main/README.md" target="_blank" rel="noopener">README</a>
+        </div>
+        <span class="seed">deterministic demo · seed: spend $5,200 · refunds $1,760 · 2 days × 3 campaigns</span>
+      </div>
+      <div class="qstart"><span class="p">$</span> pip install -r requirements.txt &amp;&amp; pip install -e .
+<span class="p">$</span> dbt build --profiles-dir . &amp;&amp; adperf certify   <span class="c"># 8/8 metrics match · all SLAs met</span></div>
+    </div>
+  </footer>
 
 <script>
-  var net=3.46923, gross=3.80769, refunds=1760, spend=5200;
-  var cb=document.getElementById('drift');
-  cb.addEventListener('change',function(){
-    var roas=document.getElementById('roas'), parity=document.getElementById('parity'),
-        def=document.getElementById('def'), explain=document.getElementById('explain');
-    if(cb.checked){
-      roas.textContent=gross.toFixed(3); roas.className='roas bad';
-      def.textContent='revenue = gross_revenue (refunds dropped) ✗';
-      parity.className='banner red';
-      parity.textContent='PARITY FAILED — roas drifts +'+(gross-net).toFixed(3)+' from source of truth';
-      explain.textContent='explain roas → refunds_not_netted: variance × spend = '
-        +((gross-net)*spend).toFixed(0)+' = refund total ('+refunds+'). The model is right; the dashboard is wrong.';
-    } else {
-      roas.textContent=net.toFixed(3); roas.className='roas ok';
-      def.textContent='revenue = gross_revenue − refunds (net) ✓';
-      parity.className='banner green';
-      parity.textContent='PARITY OK — dashboard matches fct_metrics_certified (3.469)';
-      explain.textContent='';
-    }
+  // All values are the repo's real seed-derived numbers.
+  var rows = [
+    {m:"impressions",     lkC:"75,000",   lkD:"75,000",   cert:"75,000",   vD:"0.00000",   drift:false},
+    {m:"billable_clicks", lkC:"2,340",    lkD:"2,340",    cert:"2,340",    vD:"0.00000",   drift:false},
+    {m:"spend",           lkC:"5,200.00", lkD:"5,200.00", cert:"5,200.00", vD:"0.00000",   drift:false},
+    {m:"gross_revenue",   lkC:"19,800.00",lkD:"19,800.00",cert:"19,800.00",vD:"0.00000",   drift:false},
+    {m:"refunds",         lkC:"1,760.00", lkD:"1,760.00", cert:"1,760.00", vD:"0.00000",   drift:false},
+    {m:"revenue",         lkC:"18,040.00",lkD:"19,800.00",cert:"18,040.00",vD:"+1,760.00", drift:true},
+    {m:"roas",            lkC:"3.46923",  lkD:"3.80769",  cert:"3.46923",  vD:"+0.33846",  drift:true},
+    {m:"ctr",             lkC:"0.03120",  lkD:"0.03467",  cert:"0.03120",  vD:"+0.00347",  drift:true}
+  ];
+  var okIco  = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
+  var badIco = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+
+  var tbody = document.getElementById("ptbody");
+  rows.forEach(function(r){
+    var tr = document.createElement("tr");
+    tr.className = "row" + (r.drift ? " drift-row" : "");
+    tr.innerHTML =
+      '<td class="metric">'+r.m+'</td>'+
+      '<td class="lookml" data-c="'+r.lkC+'" data-d="'+r.lkD+'">'+r.lkC+'</td>'+
+      '<td class="cert">'+r.cert+'</td>'+
+      '<td class="var zero" data-d="'+r.vD+'">0.00000</td>'+
+      '<td style="text-align:right"><span class="st">'+okIco+'OK</span></td>';
+    tbody.appendChild(tr);
   });
+
+  var cb = document.getElementById("drift");
+  var vText = document.getElementById("verdict-text");
+  var vMeta = document.getElementById("verdict-meta");
+  var vIco = document.querySelector(".verdict .ico");
+  var bigOk  = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
+  var bigBad = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+  var biRoas = document.getElementById("bi-roas");
+  var biRev = document.getElementById("bi-rev");
+  var biCtr = document.getElementById("bi-ctr");
+  var biFormula = document.getElementById("bi-formula");
+  var parityN = document.getElementById("parity-n");
+  var parityTag = document.getElementById("parity-tag");
+  var explainFlag = document.getElementById("explain-flag");
+
+  function render(drift){
+    document.body.classList.toggle("drift", drift);
+
+    vText.textContent = drift
+      ? "PARITY FAILED — 3 metrics drift from the source of truth: revenue, roas, ctr"
+      : "CERTIFIED — 8 / 8 metrics match the source of truth";
+    vMeta.textContent = drift ? "adperf certify → exit 1" : "adperf certify → exit 0";
+    vIco.innerHTML = drift ? bigBad : bigOk;
+
+    biRoas.textContent = drift ? "3.808" : "3.469";
+    biRev.textContent  = drift ? "$19,800" : "$18,040";
+    biCtr.textContent  = drift ? "3.47%" : "3.12%";
+    biFormula.innerHTML = drift
+      ? 'revenue = gross_revenue <span class="rm">− refunds</span> <span style="color:var(--red)">(gross) ✗</span>'
+      : 'revenue = gross_revenue − refunds <span style="color:var(--green-ink)">(net) ✓</span>';
+
+    document.querySelectorAll("#ptbody tr.row").forEach(function(tr){
+      var isDrift = drift && tr.classList.contains("drift-row");
+      var lk = tr.querySelector(".lookml");
+      var vv = tr.querySelector(".var");
+      var stWrap = tr.querySelector("td:last-child");
+      lk.textContent = drift ? lk.getAttribute("data-d") : lk.getAttribute("data-c");
+      tr.classList.toggle("is-drift", isDrift);
+      if(isDrift){
+        vv.textContent = vv.getAttribute("data-d");
+        vv.classList.remove("zero");
+        stWrap.innerHTML = '<span class="st bad">'+badIco+'DRIFT</span>';
+      } else {
+        vv.textContent = "0.00000";
+        vv.classList.add("zero");
+        stWrap.innerHTML = '<span class="st">'+okIco+'OK</span>';
+      }
+    });
+
+    parityN.textContent = drift ? "5 / 8" : "8 / 8";
+    parityN.style.color = drift ? "var(--red)" : "var(--green-ink)";
+    parityTag.textContent = drift ? "red — 3 metrics drift from model" : "green — dashboard matches model";
+    parityTag.style.color = drift ? "var(--red)" : "var(--green)";
+    explainFlag.textContent = drift ? "drift detected" : "";
+  }
+
+  cb.addEventListener("change", function(){ render(cb.checked); });
+  render(false);
 </script>
 </body>
 </html>
