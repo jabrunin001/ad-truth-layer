@@ -32,9 +32,10 @@ def catalog():
 
 
 @app.command()
-def explain(metric: str):
+def explain(metric: str, inject_break: bool = typer.Option(False, "--inject-break")):
     """Root-cause a parity drift for a metric."""
-    raise NotImplementedError
+    from adperf.explain import explain_metric
+    typer.echo(explain_metric(metric, inject_break=inject_break))
 
 
 @app.command()
