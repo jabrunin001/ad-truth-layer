@@ -39,7 +39,9 @@ def sla(as_of: Optional[str] = typer.Option(None, "--as-of"), alert: bool = type
 @app.command()
 def catalog():
     """Generate the data dictionary and metric catalog."""
-    raise NotImplementedError
+    from adperf.catalog import generate
+    generate()
+    typer.echo("Wrote docs/data_dictionary.md and docs/metric_catalog.md")
 
 
 @app.command()
