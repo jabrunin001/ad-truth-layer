@@ -1,0 +1,4 @@
+campaign_id,campaign_name,advertiser,objective,start_date
+C001,Spring Sale,AcmeCo,conversions,2026-06-01
+C002,Brand Lift,BetaInc,awareness,2026-06-01
+C003,Retarget,AcmeCo,conversions,2026-06-01

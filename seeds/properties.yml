@@ -1,0 +1,17 @@
+version: 2
+seeds:
+  - name: ad_events_daily
+    config:
+      column_types:
+        event_date: date
+        impressions: integer
+        raw_clicks: integer
+        invalid_clicks: integer
+        conversions: integer
+        gross_revenue: double
+        spend: double
+  - name: refunds
+    config:
+      column_types:
+        event_date: date
+        refund_amount: double

@@ -1,0 +1,25 @@
+version: 2
+models:
+  - name: stg_ad_events
+    description: "Typed and renamed ad event rows; one row per campaign per day from the raw seed."
+    columns:
+      - name: campaign_id
+        tests: [not_null]
+      - name: billable_clicks
+        description: "raw_clicks minus invalid_clicks; the click count used for CTR and cost-per-click."
+        tests: [not_null]
+  - name: stg_campaigns
+    description: "Campaign dimension seed typed and renamed; one row per campaign."
+    columns:
+      - name: campaign_id
+        tests: [not_null, unique]
+  - name: stg_creatives
+    description: "Creative dimension seed typed and renamed; one row per creative."
+    columns:
+      - name: creative_id
+        tests: [not_null, unique]
+  - name: stg_refunds
+    description: "Refund events seed typed and renamed; one row per campaign refund record."
+    columns:
+      - name: campaign_id
+        tests: [not_null]

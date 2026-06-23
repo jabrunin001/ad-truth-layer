@@ -1,0 +1,44 @@
+version: 2
+models:
+  - name: dim_campaign
+    description: "Campaign dimension; one row per campaign with name, channel, and budget attributes."
+    columns:
+      - name: campaign_id
+        tests: [not_null, unique]
+  - name: dim_creative
+    description: "Creative dimension; one row per creative with format and copy metadata."
+    columns:
+      - name: creative_id
+        tests: [not_null, unique]
+  - name: fct_ad_performance_daily
+    description: "Daily ad performance at campaign x day grain (additive measures only)."
+    columns:
+      - name: event_date
+        description: "Calendar date of the ad events; half of the campaign x day grain key."
+        tests: [not_null]
+      - name: campaign_id
+        description: "Foreign key to dim_campaign; half of the campaign x day grain key."
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_campaign')
+              field: campaign_id
+      - name: impressions
+        description: "Total ad impressions served on this date for this campaign."
+        tests: [not_null]
+      - name: raw_clicks
+        description: "Total clicks recorded before invalid-click filtering."
+      - name: invalid_clicks
+        description: "Clicks flagged as invalid (bot or duplicate); subtracted from raw_clicks to get billable_clicks."
+      - name: billable_clicks
+        description: "raw_clicks minus invalid_clicks; the click count used in CTR and cost-per-click calculations."
+        tests: [not_null]
+      - name: conversions
+        description: "Attributed conversion events (purchases, sign-ups) for this campaign on this date."
+      - name: gross_revenue
+        description: "Revenue before refunds; used to calculate net_revenue in the semantic layer."
+      - name: refunds
+        description: "Refund amounts for this campaign on this date; subtracted from gross_revenue to get net revenue."
+      - name: spend
+        description: "Total media spend for this campaign on this date."
+        tests: [not_null]

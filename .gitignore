@@ -6,3 +6,5 @@ dbt_packages/
 logs/
 *.duckdb
 .DS_Store
+*.egg-info/
+.user.yml

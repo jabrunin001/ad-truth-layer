@@ -1,0 +1,16 @@
+name: ad_truth_layer
+version: "0.1.0"
+profile: ad_truth_layer
+model-paths: ["models"]
+seed-paths: ["seeds"]
+test-paths: ["tests"]
+target-path: "target"
+clean-targets: ["target", "dbt_packages"]
+models:
+  ad_truth_layer:
+    staging:
+      +materialized: view
+    marts:
+      +materialized: table
+    semantic:
+      +materialized: table

@@ -1,0 +1,58 @@
+[
+  {
+    "metric": "impressions",
+    "lookml_value": 75000.0,
+    "certified_value": 75000.0,
+    "variance": 0.0,
+    "ok": true
+  },
+  {
+    "metric": "billable_clicks",
+    "lookml_value": 2340.0,
+    "certified_value": 2340.0,
+    "variance": 0.0,
+    "ok": true
+  },
+  {
+    "metric": "spend",
+    "lookml_value": 5200.0,
+    "certified_value": 5200.0,
+    "variance": 0.0,
+    "ok": true
+  },
+  {
+    "metric": "gross_revenue",
+    "lookml_value": 19800.0,
+    "certified_value": 19800.0,
+    "variance": 0.0,
+    "ok": true
+  },
+  {
+    "metric": "refunds",
+    "lookml_value": 1760.0,
+    "certified_value": 1760.0,
+    "variance": 0.0,
+    "ok": true
+  },
+  {
+    "metric": "revenue",
+    "lookml_value": 18040.0,
+    "certified_value": 18040.0,
+    "variance": 0.0,
+    "ok": true
+  },
+  {
+    "metric": "roas",
+    "lookml_value": 3.4692307692307693,
+    "certified_value": 3.4692307692307693,
+    "variance": 0.0,
+    "ok": true
+  },
+  {
+    "metric": "ctr",
+    "lookml_value": 0.0312,
+    "certified_value": 0.0312,
+    "variance": 0.0,
+    "ok": true
+  }
+]

@@ -1,0 +1,11 @@
+version: 2
+models:
+  - name: fct_metrics_certified
+    description: "Single source of truth: one row per certified metric. Ratios (roas, ctr) live ONLY here — never in the marts layer."
+    columns:
+      - name: metric_name
+        description: "Slug identifier for the metric (e.g. roas, ctr, impressions, conversions, spend)."
+        tests: [not_null, unique]
+      - name: metric_value
+        description: "Certified scalar value for the metric. roas is net of refunds; ctr is based on billable_clicks."
+        tests: [not_null]
