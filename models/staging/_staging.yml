@@ -1,0 +1,20 @@
+version: 2
+models:
+  - name: stg_ad_events
+    columns:
+      - name: campaign_id
+        tests: [not_null]
+      - name: billable_clicks
+        tests: [not_null]
+  - name: stg_campaigns
+    columns:
+      - name: campaign_id
+        tests: [not_null, unique]
+  - name: stg_creatives
+    columns:
+      - name: creative_id
+        tests: [not_null, unique]
+  - name: stg_refunds
+    columns:
+      - name: campaign_id
+        tests: [not_null]
