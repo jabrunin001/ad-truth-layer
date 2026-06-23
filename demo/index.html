@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ad-truth-layer — dashboard vs source of truth</title>
+<style>
+  body{background:#0b0f17;color:#e6edf3;font:16px/1.5 system-ui,sans-serif;margin:0;padding:2rem;max-width:780px;margin:auto}
+  h1{font-size:1.4rem} .tile{background:#111826;border:1px solid #1f2a3a;border-radius:12px;padding:1.25rem;margin:1rem 0}
+  .roas{font-size:2.6rem;font-weight:700} .ok{color:#3fb950} .bad{color:#f85149}
+  .banner{padding:.75rem 1rem;border-radius:8px;font-weight:600}
+  .banner.green{background:#0f2417;color:#3fb950} .banner.red{background:#2c1316;color:#f85149}
+  label{display:flex;gap:.5rem;align-items:center;cursor:pointer;margin:1rem 0}
+  code{background:#0d1421;padding:.1rem .35rem;border-radius:4px}
+</style>
+</head>
+<body>
+  <h1>Does the dashboard match the source of truth?</h1>
+  <p>The certified model nets refunds from revenue. Flip the toggle to inject the
+     classic Looker drift — a <code>revenue</code> measure that forgets refunds.</p>
+
+  <label><input type="checkbox" id="drift"> Inject LookML drift (gross ROAS)</label>
+
+  <div class="tile">
+    <div>Campaign ROAS (Looker tile)</div>
+    <div class="roas" id="roas">3.469</div>
+    <div id="def">revenue = gross_revenue − refunds (net) ✓</div>
+  </div>
+
+  <div class="banner green" id="parity">PARITY OK — dashboard matches fct_metrics_certified (3.469)</div>
+  <div class="banner green" style="margin-top:.5rem">schema + freshness tests: 12/12 green</div>
+
+  <p id="explain" style="color:#8b949e"></p>
+
+<script>
+  var net=3.46923, gross=3.80769, refunds=1760, spend=5200;
+  var cb=document.getElementById('drift');
+  cb.addEventListener('change',function(){
+    var roas=document.getElementById('roas'), parity=document.getElementById('parity'),
+        def=document.getElementById('def'), explain=document.getElementById('explain');
+    if(cb.checked){
+      roas.textContent=gross.toFixed(3); roas.className='roas bad';
+      def.textContent='revenue = gross_revenue (refunds dropped) ✗';
+      parity.className='banner red';
+      parity.textContent='PARITY FAILED — roas drifts +'+(gross-net).toFixed(3)+' from source of truth';
+      explain.textContent='explain roas → refunds_not_netted: variance × spend = '
+        +((gross-net)*spend).toFixed(0)+' = refund total ('+refunds+'). The model is right; the dashboard is wrong.';
+    } else {
+      roas.textContent=net.toFixed(3); roas.className='roas ok';
+      def.textContent='revenue = gross_revenue − refunds (net) ✓';
+      parity.className='banner green';
+      parity.textContent='PARITY OK — dashboard matches fct_metrics_certified (3.469)';
+      explain.textContent='';
+    }
+  });
+</script>
+</body>
+</html>
