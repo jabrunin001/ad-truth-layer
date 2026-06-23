@@ -66,7 +66,7 @@ The injected break swaps the clean `ad_performance.view.lkml` for `ad_performanc
 | Self-service and data literacy / documenting data structures | CLI-generated data dictionary and metric catalog; dashboard reading guide | `adperf catalog` → `docs/data_dictionary.md`, `docs/metric_catalog.md`, `docs/reading-the-dashboards.md` |
 | ETL/ELT pipelines | Full dbt lineage: seed → staging → marts → semantic | `seeds/` → `models/staging/` → `models/marts/` → `models/semantic/` |
 | Ads or monetization space | Ad model covering campaigns, creatives, impressions, billable clicks, spend, refunds, ROAS | `seeds/ad_events_daily.csv`, `models/marts/fct_ad_performance_daily.sql` |
-| AI-first environment | `adperf explain` gives deterministic root-cause; optional local Ollama narrative mode | `adperf/explain.py` |
+| AI-first environment | `adperf explain` gives deterministic drift root-cause analysis — no cloud calls or API keys required | `adperf/explain.py` |
 
 ---
 
