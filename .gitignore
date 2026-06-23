@@ -7,3 +7,4 @@ logs/
 *.duckdb
 .DS_Store
 *.egg-info/
+.user.yml
